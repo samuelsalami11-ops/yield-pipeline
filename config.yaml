@@ -1,0 +1,72 @@
+# Settings for the yield pipeline. Adding an instrument or changing a threshold
+# means editing this file, not the code. Secrets, like the OpenFIGI API key,
+# go in .env instead, which never goes to GitHub.
+
+database: data/db/pipeline.db
+raw_dir: data/raw          # every file exactly as received, one per feed per day
+output_dir: data/output    # the golden file, written only when every check passes
+log_file: logs/pipeline.log
+
+history_years: 5    # how far back the first run loads
+lookback_days: 10   # every run reloads the last 10 days, to pick up late data and revisions
+
+http:
+  timeout_seconds: 30
+
+feeds:
+  fred_ust:
+    source: fred
+    url: "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}&cosd={start}&coed={end}"
+    instruments:          # FRED series code: our instrument name
+      DGS2: UST_2Y
+      DGS5: UST_5Y
+      DGS10: UST_10Y
+      DGS30: UST_30Y
+
+  treasury_ust:
+    source: treasury
+    url: "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve&field_tdr_date_value={year}&page&_format=csv"
+    instruments:          # column in the Treasury's file: our instrument name
+      "2 Yr": UST_2Y
+      "5 Yr": UST_5Y
+      "10 Yr": UST_10Y
+      "30 Yr": UST_30Y
+
+  boe_gilts:
+    source: boe
+    url: "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&SeriesCodes={series}&UsingCodes=Y&CSVF=TN&Datefrom={start}&Dateto={end}"
+    # The Bank refuses Python's default user agent, so the feed says who it is.
+    # FRED is the opposite: it stalls on user agents it doesn't know, so it keeps the default.
+    user_agent: "yield-pipeline/1.0 (personal data project)"
+    instruments:          # Bank of England series code: our instrument name
+      IUDSNPY: GILT_5Y    # 5-year nominal par yield
+      IUDMNPY: GILT_10Y   # 10-year
+      IUDLNPY: GILT_20Y   # 20-year
+
+  # SONIA comes from the same database but on its own timetable, so it is a
+  # separate feed: a late gilt curve shouldn't make SONIA look incomplete.
+  boe_sonia:
+    source: boe
+    url: "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&SeriesCodes={series}&UsingCodes=Y&CSVF=TN&Datefrom={start}&Dateto={end}"
+    user_agent: "yield-pipeline/1.0 (personal data project)"
+    instruments:
+      IUDSOIA: SONIA
+
+reference:
+  dmo_url: "https://www.dmo.gov.uk/data/XmlDataReport?reportCode=D1A"
+  openfigi_url: "https://api.openfigi.com/v3/mapping"
+
+golden:
+  primary: fred        # US yields come from FRED first...
+  fallback: treasury   # ...then the Treasury, for dates FRED hasn't published yet.
+                       # Gilts and SONIA have one source, so the Bank of England is golden.
+
+checks:
+  min_yield: -1
+  max_yield: 20
+  max_daily_move: 0.25          # percentage points (25 basis points)
+  stale_days: 3                 # the same value this many days running
+  stale_ignore: [SONIA]         # SONIA follows Bank Rate, so repeats are normal
+  max_lag_days: 4               # business days a feed can fall behind before it's flagged
+  recon_tolerance: 0.01         # percentage points (1 basis point)
+  max_reference_change_pct: 5   # the gilt list rarely changes by 5% in a day

@@ -1,0 +1,12 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Data, logs and output stay on your machine
+data/
+logs/
+
+# Secrets
+.env

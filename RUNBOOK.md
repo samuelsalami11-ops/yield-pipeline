@@ -12,7 +12,7 @@ Loads daily UK and US government bond yields and the gilt security master, check
 
 ## Steps
 
-1. Check the last run: `python run_pipeline.py --status`
+1. Run the morning checks: `sqlite3 data/db/pipeline.db < morning_checks.sql`. It shows the last runs, their checks, the latest values and what moved. For the runs alone, use `python run_pipeline.py --status`.
 2. If it says **released**, there's nothing to fix. Read any FLAG lines and decide whether they need a look, using the table below.
 3. If it says **held** or **failed**, find the cause in the table below, fix it, then rerun: `python run_pipeline.py`
 4. To reload a past period after a fix: `python run_pipeline.py --start YYYY-MM-DD --end YYYY-MM-DD`

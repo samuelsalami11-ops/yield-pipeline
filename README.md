@@ -117,6 +117,12 @@ Cron runs it at 7am on weekdays:
 
 The pipeline writes its own log to `logs/pipeline.log`, keeps every file as received in `data/raw/<feed>/`, and writes released data to `data/output/`. [RUNBOOK.md](RUNBOOK.md) covers what to do when a run is held or fails.
 
+Each morning, one command shows the last five runs, the latest checks, the newest value for each instrument, the week's biggest moves and how closely FRED and the Treasury agree:
+
+```bash
+sqlite3 data/db/pipeline.db < morning_checks.sql
+```
+
 ## At scale
 
 This runs on one machine with free data. A production version would have:
